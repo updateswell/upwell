@@ -1,5 +1,12 @@
 # @upwell/cli
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [9ac17d7]
+  - @upwell/core@0.4.0
+
 ## 0.1.0
 
 ### Minor Changes

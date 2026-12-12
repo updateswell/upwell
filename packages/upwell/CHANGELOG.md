@@ -1,5 +1,17 @@
 # upwell
 
+## 0.4.0
+
+### Minor Changes
+
+- 9ac17d7: APK updates for apps distributed outside Google Play. Put the APK of `latest` in the policy (`android.apk: { url, sha256? }`) and set the config plugin's `apkUpdates: true`: sideloaded release builds then get the new `apkInstall` flow, which downloads the APK in the background (`store.downloading`), checks its SHA-256, package, versionCode and signing certificate, and installs it through PackageInstaller (`store.readyToInstall` → restart; required updates install as soon as they're downloaded). On Android 12+ later updates install without Android's confirmation dialog, and the app reopens itself after updating when it may start from the background. New `ApkStoreInfo` store state, `apk.recommended` / `apk.required` simulation scenarios, and a docs guide.
+
+### Patch Changes
+
+- 35cfdb9: APK updates: the `apkUpdates` plugin option also declares `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, without which Android 12+ asks on every update. After a self-update, a tap-to-open notification brings the app back when Android blocks reopening it from the background.
+- Updated dependencies [9ac17d7]
+  - @upwell/core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
