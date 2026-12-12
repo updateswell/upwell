@@ -1,4 +1,11 @@
-import type { AppStoreInfo, DecisionInput, InstalledInfo, PlayStoreInfo, Policy } from '../types';
+import type {
+  ApkStoreInfo,
+  AppStoreInfo,
+  DecisionInput,
+  InstalledInfo,
+  PlayStoreInfo,
+  Policy,
+} from '../types';
 
 export const NOW = Date.parse('2026-10-21T12:00:00Z');
 export const DAY = 86_400_000;
@@ -52,6 +59,25 @@ export function play(over: Partial<PlayStoreInfo> = {}): PlayStoreInfo {
     ...over,
   };
 }
+
+/** What the native module reports for a sideloaded install that can update from an APK. */
+export function apk(over: Partial<ApkStoreInfo> = {}): ApkStoreInfo {
+  return {
+    kind: 'apk',
+    build: null,
+    installStatus: 'unknown',
+    bytesDownloaded: 0,
+    totalBytesToDownload: 0,
+    silent: false,
+    error: null,
+    ...over,
+  };
+}
+
+export const APK = {
+  url: 'https://example.com/app-340.apk',
+  sha256: 'a'.repeat(64),
+};
 
 export function appStore(over: Partial<AppStoreInfo> = {}): AppStoreInfo {
   return {

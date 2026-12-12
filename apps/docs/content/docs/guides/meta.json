@@ -3,6 +3,7 @@
   "pages": [
     "ota-updates",
     "android-play-updates",
+    "apk-updates",
     "ios-app-store",
     "forced-updates",
     "staged-rollout",

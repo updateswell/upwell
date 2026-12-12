@@ -19,6 +19,7 @@ const PLATFORM_KEYS = [
   'requiredMessage',
   'storeUrl',
 ];
+const ANDROID_KEYS = [...PLATFORM_KEYS, 'apk'];
 const IOS_KEYS = [...PLATFORM_KEYS, 'appStoreId', 'country'];
 
 class Collector {
@@ -85,7 +86,7 @@ function checkPlatform(c: Collector, path: string, p: unknown, ios: boolean) {
     c.error(path, 'must be an object');
     return;
   }
-  unknownKeys(c, path, p, ios ? IOS_KEYS : PLATFORM_KEYS);
+  unknownKeys(c, path, p, ios ? IOS_KEYS : ANDROID_KEYS);
 
   const latestOk = checkVersionRef(c, `${path}.latest`, p.latest);
   const minimumOk = checkVersionRef(c, `${path}.minimum`, p.minimum);
@@ -150,6 +151,29 @@ function checkPlatform(c: Collector, path: string, p: unknown, ios: boolean) {
   }
 
   checkString(c, `${path}.storeUrl`, p.storeUrl);
+
+  if (!ios && p.apk !== undefined) {
+    if (!isObject(p.apk)) {
+      c.error(
+        `${path}.apk`,
+        'must be an object like { "url": "https://…/app.apk", "sha256": "…" }'
+      );
+    } else {
+      unknownKeys(c, `${path}.apk`, p.apk, ['url', 'sha256']);
+      if (typeof p.apk.url !== 'string' || !/^https?:\/\/\S+$/i.test(p.apk.url)) {
+        c.error(`${path}.apk.url`, 'must be an http(s) URL');
+      }
+      if (
+        p.apk.sha256 !== undefined &&
+        !(typeof p.apk.sha256 === 'string' && /^[0-9a-fA-F]{64}$/.test(p.apk.sha256))
+      ) {
+        c.error(`${path}.apk.sha256`, 'must be 64 hex characters');
+      }
+      if (p.latest === undefined) {
+        c.error(`${path}.apk`, 'needs android.latest (the APK is the build of latest)');
+      }
+    }
+  }
 
   if (ios) {
     if (

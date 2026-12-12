@@ -24,6 +24,7 @@ import java.util.UUID
 private const val PREFS = "upwell"
 private const val REQUEST_CODE = 0x5577
 private const val INSTALL_STATE_EVENT = "onPlayInstallState"
+private const val APK_STATE_EVENT = "onApkState"
 /** Written by expo-updates' config plugin at prebuild, already resolved from any runtimeVersion policy. */
 private const val RUNTIME_VERSION_META = "expo.modules.updates.EXPO_RUNTIME_VERSION"
 
@@ -40,6 +41,11 @@ class UpwellModule : Module() {
   private var pendingStart: Promise? = null
   private var pendingType: Int = AppUpdateType.FLEXIBLE
   private var immediateRequested = false
+
+  private var apkUpdater: ApkUpdater? = null
+
+  private fun apk(): ApkUpdater =
+    apkUpdater ?: ApkUpdater(context) { state -> sendEvent(APK_STATE_EVENT, state) }.also { apkUpdater = it }
 
   private val installListener = InstallStateUpdatedListener { state ->
     sendEvent(INSTALL_STATE_EVENT, PlayMapping.state(state))
@@ -58,12 +64,27 @@ class UpwellModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("Upwell")
 
-    Events(INSTALL_STATE_EVENT)
+    Events(INSTALL_STATE_EVENT, APK_STATE_EVENT)
 
     OnDestroy {
       registeredOn?.unregisterListener(installListener)
       registeredOn = null
       simulation?.dispose()
+      apkUpdater?.dispose()
+      apkUpdater = null
+    }
+
+    // ── APK updates (sideloaded installs, policy android.apk) ──────────────
+    Function("getApkState") {
+      if (!apk().declared()) null else apk().state()
+    }
+
+    AsyncFunction("startApkUpdate") { url: String, sha256: String?, build: String, installWhenDone: Boolean ->
+      if (!apk().declared()) "failed" else apk().start(url, sha256, build, installWhenDone)
+    }
+
+    AsyncFunction("installApk") {
+      if (!apk().declared()) "failed" else apk().install()
     }
 
     Function("getInstalledInfo") {
@@ -142,6 +163,7 @@ class UpwellModule : Module() {
     // An immediate update that the user left (home button) must be resumed, or the app keeps
     // running below the required version.
     OnActivityEntersForeground {
+      apkUpdater?.onForeground()
       if (!immediateRequested) return@OnActivityEntersForeground
       val activity = appContext.currentActivity ?: return@OnActivityEntersForeground
       manager().appUpdateInfo.addOnSuccessListener { info ->

@@ -1,0 +1,118 @@
+---
+title: APK updates (outside Google Play)
+description: Apps distributed outside Play (internal, enterprise, field-staff apps) download and install their own new APK, with progress, checks and forced updates.
+icon: Download
+---
+
+Apps that never go through Google Play are installed from a link or a QR code: internal tools,
+enterprise and field-staff apps, B2B apps for one customer. Without a store, every new native
+build means telling each user to download and install it again. With `android.apk` in the policy,
+Upwell does it in the app:
+
+- **Recommended:** the user taps "Update", the APK downloads in the background
+  (`store.downloading`), then "Restart to update" installs it.
+- **Required:** below `minimum`, the blocking screen downloads the APK and installs it as soon as
+  it's there.
+- **Checked:** Upwell verifies the SHA-256 (when given), the package name, the versionCode and the
+  signing certificate before it asks Android to install anything.
+- **Quiet after the first time:** on Android 12+, once the app has installed itself, later updates
+  install without Android's "Do you want to update this app?" dialog.
+
+JavaScript-only changes still ship as [OTA updates](/docs/guides/ota-updates); the APK flow is for
+new native builds. Together they keep sideloaded installs as current as store installs.
+
+## Set up
+
+<Steps>
+<Step>
+
+### Allow the app to install packages
+
+```json title="app.json"
+{
+  "expo": {
+    "plugins": [["upwell", { "apkUpdates": true }]]
+  }
+}
+```
+
+This declares `REQUEST_INSTALL_PACKAGES`. Only use it for apps **not** on Google Play: Play
+restricts that permission to apps whose core purpose is installing packages.
+
+</Step>
+<Step>
+
+### Put the APK in the policy
+
+```json title="policy.json"
+{
+  "schemaVersion": 1,
+  "android": {
+    "latest": { "version": "0.11.0", "build": 14, "releasedAt": "2026-12-12" },
+    "minimum": { "version": "0.10.0", "build": 13 },
+    "apk": {
+      "url": "https://downloads.example.com/app-14.apk",
+      "sha256": "9f2c…"
+    }
+  }
+}
+```
+
+`apk` is the APK **of `latest`**: its versionCode must be `latest.build`, and it must be signed
+with the same key as the installed app. `sha256` is optional but recommended
+(`sha256sum app.apk`). The URL can redirect (EAS build artifact URLs do).
+
+</Step>
+<Step>
+
+### Ship the first build by hand
+
+Installs that don't have the APK-capable build yet still need one last manual install. After that,
+every new build reaches them through the policy.
+
+</Step>
+</Steps>
+
+## What the user sees
+
+The first update asks twice, because Android requires it: once to allow the app in
+**Settings → Install unknown apps** (Upwell opens that page and continues when the user comes
+back), and once to confirm the update. From then on, Android 12+ installs updates from the app
+without asking.
+
+Android doesn't reopen an app that updated itself. Upwell reopens it after the update when the app
+is allowed to start from the background (for example, it holds "Display over other apps");
+otherwise the user opens it from the launcher.
+
+A downloaded update the user put off ("Later" on the restart bar) installs when the app goes to
+the background, but only when Android won't ask: an install dialog can't appear over another app.
+
+## When it can't
+
+| Situation | What happens |
+| --- | --- |
+| Installed from Play | Play flows, as before. `apk` is ignored |
+| Debug build (`installSource: "unknown"`) | Store link. A debug build can't be replaced by a release APK |
+| `apkUpdates` not set | Store link (set `storeUrl` to your download page) |
+| Download fails, checksum or signature mismatch | The prompt comes back; the trace says why (`apk: last attempt failed (…)`) |
+| User cancels Android's dialog | The download is kept; "Update" asks again |
+
+Run [`explain()`](/docs/reference/core#explain) or open the dev menu to see each step. The
+`apk.recommended` and `apk.required` [simulation](/docs/guides/testing-and-simulation) scenarios
+walk through the flow without a real APK.
+
+## Serving the policy from your own backend
+
+Apps distributed outside a store usually have a backend and an admin dashboard already. Serving
+the policy from there lets the people who publish builds also control updates: point the app at an
+endpoint that returns the policy, store it in your database, and validate it with
+[`@upwell/core`](/docs/reference/core) when an admin saves it:
+
+```ts
+import { validatePolicy } from '@upwell/core';
+
+const result = validatePolicy(body);
+if (!result.ok) throw new BadRequest(result.errors.join('; '));
+```
+
+See [Hosting the policy](/docs/policy/hosting#your-own-api).

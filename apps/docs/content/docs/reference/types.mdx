@@ -112,7 +112,7 @@ interface StorePrompt {
   message: PolicyMessage | null;
 }
 
-type StoreFlow = 'playImmediate' | 'playFlexible' | 'appStoreSheet' | 'storeLink';
+type StoreFlow = 'playImmediate' | 'playFlexible' | 'apkInstall' | 'appStoreSheet' | 'storeLink';
 interface TargetVersion { version: string | null; build: string | null }
 type DecisionKind = Decision['kind'];
 ```

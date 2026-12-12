@@ -1,2 +1,12 @@
-<manifest>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- APK updates (android.apk in the policy). Inert unless the app declares
+         REQUEST_INSTALL_PACKAGES (config plugin option apkUpdates). -->
+    <receiver android:name="expo.modules.upwell.UpwellInstallReceiver" android:exported="false" />
+    <receiver android:name="expo.modules.upwell.UpwellPackageReplacedReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+  </application>
 </manifest>

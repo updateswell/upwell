@@ -3,6 +3,48 @@ import type { ReleasesDocument } from '../types';
 import { validatePolicy, validateReleases } from '../validate';
 import { policy } from './fixtures';
 
+describe('validatePolicy() android.apk', () => {
+  const withApk = (apk: unknown, over: object = {}) => ({
+    schemaVersion: 1,
+    android: { latest: { version: '3.4.0', build: 340 }, apk, ...over },
+  });
+
+  it('accepts an APK for latest', () => {
+    expect(
+      validatePolicy(withApk({ url: 'https://example.com/a.apk', sha256: 'A'.repeat(64) }))
+    ).toMatchObject({
+      ok: true,
+      warnings: [],
+    });
+    expect(validatePolicy(withApk({ url: 'https://example.com/a.apk' })).ok).toBe(true);
+  });
+
+  it.each([
+    [
+      withApk('https://example.com/a.apk'),
+      'policy.android.apk: must be an object like { "url": "https://…/app.apk", "sha256": "…" }',
+    ],
+    [withApk({ url: 'ftp://x/a.apk' }), 'policy.android.apk.url: must be an http(s) URL'],
+    [
+      withApk({ url: 'https://x/a.apk', sha256: 'abc' }),
+      'policy.android.apk.sha256: must be 64 hex characters',
+    ],
+    [
+      { schemaVersion: 1, android: { apk: { url: 'https://x/a.apk' } } },
+      'policy.android.apk: needs android.latest (the APK is the build of latest)',
+    ],
+  ])('rejects %j', (policyInput, error) => {
+    const r = validatePolicy(policyInput);
+    expect(r.ok).toBe(false);
+    expect(r.ok ? [] : r.errors).toContain(error);
+  });
+
+  it('warns about an APK on iOS', () => {
+    const r = validatePolicy({ schemaVersion: 1, ios: { apk: { url: 'https://x/a.apk' } } });
+    expect(r.warnings).toContain('policy.ios.apk: unknown key, ignored');
+  });
+});
+
 describe('validatePolicy()', () => {
   it('accepts the fixture policy', () => {
     const r = validatePolicy(policy());

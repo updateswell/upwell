@@ -34,6 +34,21 @@ const policyCorpus: unknown[] = [
   { schemaVersion: 1, android: { message: { title: 5 } } },
   { schemaVersion: 1, android: { requiredMessage: { body: 'Please update' } } },
   { schemaVersion: 1, ios: { requiredMessage: { body: '' } } },
+  {
+    schemaVersion: 1,
+    android: {
+      latest: { version: '1.0.0', build: 2 },
+      apk: { url: 'https://x.dev/a.apk', sha256: 'f'.repeat(64) },
+    },
+  },
+  { schemaVersion: 1, android: { latest: { version: '1.0.0', build: 2 }, apk: { url: 'a.apk' } } },
+  {
+    schemaVersion: 1,
+    android: {
+      latest: { version: '1.0.0', build: 2 },
+      apk: { url: 'https://x.dev/a.apk', sha256: 'z' },
+    },
+  },
 ];
 
 const releasesCorpus: unknown[] = [

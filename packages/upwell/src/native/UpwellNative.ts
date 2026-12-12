@@ -1,4 +1,4 @@
-import type { InstallSource, PlayInstallStatus, PlayStoreInfo } from '@upwell/core';
+import type { ApkStoreInfo, InstallSource, PlayInstallStatus, PlayStoreInfo } from '@upwell/core';
 import { type EventSubscription, type NativeModule, requireOptionalNativeModule } from 'expo';
 
 export interface NativeInstalledInfo {
@@ -40,8 +40,12 @@ export interface PlaySimulationConfig {
   stepMs?: number;
 }
 
+/** `opened`: Android's "Install unknown apps" settings were opened; installing resumes on return. */
+export type ApkStartResult = 'accepted' | 'opened' | 'failed';
+
 type Events = {
   onPlayInstallState: (event: PlayInstallStateEvent) => void;
+  onApkState: (event: ApkStoreInfo) => void;
 };
 
 export declare class UpwellNativeModule extends NativeModule<Events> {
@@ -54,6 +58,15 @@ export declare class UpwellNativeModule extends NativeModule<Events> {
   startPlayUpdate?(type: 'flexible' | 'immediate'): Promise<PlayStartResult>;
   completePlayUpdate?(): Promise<void>;
   setPlaySimulation?(config: PlaySimulationConfig | null): boolean;
+  /** null when the app doesn't declare REQUEST_INSTALL_PACKAGES (plugin option `apkUpdates`). */
+  getApkState?(): ApkStoreInfo | null;
+  startApkUpdate?(
+    url: string,
+    sha256: string | null,
+    build: string,
+    installWhenDone: boolean
+  ): Promise<ApkStartResult>;
+  installApk?(): Promise<ApkStartResult>;
   // iOS
   presentAppStore?(appStoreId: string): Promise<'dismissed'>;
 }

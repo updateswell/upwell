@@ -1,4 +1,4 @@
-import type { IosPolicy, PlatformPolicy, StoreFlow, StoreInfo } from '@upwell/core';
+import type { AndroidPolicy, IosPolicy, PlatformPolicy, StoreFlow, StoreInfo } from '@upwell/core';
 import { Linking, Platform } from 'react-native';
 
 import { lookupAppStore } from './appStoreLookup';
@@ -67,8 +67,13 @@ class NativePlatform implements UpwellPlatform {
     policy: PlatformPolicy | undefined
   ): Promise<StoreInfo | null> {
     if (this.os === 'android') {
+      if (installed.installSource !== 'play') {
+        // Sideloaded: the policy's own APK is the only way forward.
+        if (!(policy as AndroidPolicy | undefined)?.apk) return null;
+        return this.native.getApkState?.() ?? null;
+      }
       // Play rejects the API for installs it didn't make; don't ask (a common crash elsewhere).
-      if (installed.installSource !== 'play' || !this.native.checkPlayUpdate) return null;
+      if (!this.native.checkPlayUpdate) return null;
       return this.native.checkPlayUpdate();
     }
     const ios = policy as IosPolicy | undefined;
@@ -96,25 +101,47 @@ class NativePlatform implements UpwellPlatform {
           }
         }
         return openStoreUrl(ctx.storeUrl, ctx.installed.appId);
+      case 'apkInstall': {
+        const apk = ctx.apk;
+        if (!apk || !this.native.startApkUpdate) return 'failed';
+        return this.native.startApkUpdate(apk.url, apk.sha256, apk.build, apk.installWhenDone);
+      }
       case 'storeLink':
         return openStoreUrl(ctx.storeUrl, ctx.installed.appId);
     }
   }
 
   async completeStoreUpdate(): Promise<void> {
+    if (this.native.getApkState?.()?.installStatus === 'downloaded') {
+      await this.native.installApk?.();
+      return;
+    }
     await this.native.completePlayUpdate?.();
   }
 
   onStoreProgress(listener: (progress: StoreProgress) => void): () => void {
     if (this.os !== 'android') return () => {};
-    const sub = this.native.addListener('onPlayInstallState', (e) =>
+    const play = this.native.addListener('onPlayInstallState', (e) =>
       listener({
         installStatus: e.status,
         bytesDownloaded: e.bytesDownloaded,
         totalBytesToDownload: e.totalBytesToDownload,
       })
     );
-    return () => sub.remove();
+    const apk = this.native.addListener('onApkState', (e) =>
+      listener({
+        installStatus: e.installStatus,
+        bytesDownloaded: e.bytesDownloaded,
+        totalBytesToDownload: e.totalBytesToDownload,
+        build: e.build,
+        error: e.error ?? null,
+        silent: e.silent,
+      })
+    );
+    return () => {
+      play.remove();
+      apk.remove();
+    };
   }
 }
 

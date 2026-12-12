@@ -121,6 +121,10 @@ Every field is optional. A platform section with nothing in it is valid and does
       type: 'string',
       description: 'Overrides the store link, e.g. to send users to another store.',
     },
+    apk: {
+      type: '{ url, sha256? }',
+      description: 'Android only: the APK of latest, which sideloaded installs download and install themselves. See APK updates.',
+    },
   }}
 />
 

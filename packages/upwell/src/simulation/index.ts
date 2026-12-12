@@ -1,4 +1,5 @@
 import type {
+  ApkStoreInfo,
   AppStoreInfo,
   Platform as PlatformName,
   PlayStoreInfo,
@@ -31,7 +32,9 @@ export type SimulationScenario =
   | 'stranded'
   | 'ota.downloading'
   | 'ota.ready'
-  | 'error';
+  | 'error'
+  | 'apk.recommended'
+  | 'apk.required';
 
 export const SIMULATION_SCENARIOS: SimulationScenario[] = [
   'upToDate',
@@ -43,6 +46,8 @@ export const SIMULATION_SCENARIOS: SimulationScenario[] = [
   'ota.downloading',
   'ota.ready',
   'error',
+  'apk.recommended',
+  'apk.required',
 ];
 
 export interface SimulationOptions {
@@ -70,6 +75,7 @@ export interface SimulationSetup {
 }
 
 const LATEST = { version: '3.4.0', androidBuild: 340, iosBuild: 1 };
+const SIMULATED_APK = { url: 'https://example.com/simulated/app-340.apk' };
 /** The OTA update a simulated download fetches; matches the newest simulated release. */
 const NEXT_UPDATE_ID = 'sim-update-2';
 
@@ -219,18 +225,33 @@ export class SimulatedPlatform implements UpwellPlatform {
     return this.state.store ? { ...this.state.store } : null;
   }
 
+  /** Set to make the next APK download fail with this error. */
+  failApkDownload: string | null = null;
+
   private get play(): PlayStoreInfo | null {
     return this.state.store?.kind === 'play' ? this.state.store : null;
   }
 
+  private get apk(): ApkStoreInfo | null {
+    return this.state.store?.kind === 'apk' ? this.state.store : null;
+  }
+
+  /** The store whose download runs: Play's or the APK's. */
+  private get live(): PlayStoreInfo | ApkStoreInfo | null {
+    return this.play ?? this.apk;
+  }
+
   private emit() {
-    const play = this.play;
-    if (!play) return;
+    const live = this.live;
+    if (!live) return;
     for (const l of this.listeners) {
       l({
-        installStatus: play.installStatus,
-        bytesDownloaded: play.bytesDownloaded,
-        totalBytesToDownload: play.totalBytesToDownload,
+        installStatus: live.installStatus,
+        bytesDownloaded: live.bytesDownloaded,
+        totalBytesToDownload: live.totalBytesToDownload,
+        ...(live.kind === 'apk'
+          ? { build: live.build, error: live.error, silent: live.silent }
+          : {}),
       });
     }
   }
@@ -245,18 +266,26 @@ export class SimulatedPlatform implements UpwellPlatform {
 
   /** Steps a download from pending to downloaded, then (immediate) installs it. */
   runDownload(immediate: boolean) {
-    const play = this.play;
+    const play = this.live;
     if (!play) return;
     const total = 25_000_000;
     play.installStatus = 'pending';
     play.totalBytesToDownload = 0;
     play.bytesDownloaded = 0;
+    if (play.kind === 'apk') play.error = null;
     this.emit();
     const step = (i: number) => {
       this.after(this.stepMs, () => {
         play.installStatus = 'downloading';
         play.totalBytesToDownload = total;
         play.bytesDownloaded = Math.round((total * i) / 10);
+        if (play.kind === 'apk' && this.failApkDownload && i >= 5) {
+          play.installStatus = 'failed';
+          play.error = this.failApkDownload;
+          this.failApkDownload = null;
+          this.emit();
+          return;
+        }
         if (i >= 10) {
           play.installStatus = 'downloaded';
           this.emit();
@@ -271,6 +300,23 @@ export class SimulatedPlatform implements UpwellPlatform {
   }
 
   private install() {
+    const apk = this.apk;
+    if (apk) {
+      apk.installStatus = 'installing';
+      this.emit();
+      this.after(this.stepMs, () => {
+        // A real APK install restarts the app; the simulation just swaps the build in place.
+        if (apk.build) this.state.installed.buildNumber = apk.build;
+        this.state.installed.nativeVersion = LATEST.version;
+        apk.installStatus = 'installed';
+        apk.build = null;
+        apk.bytesDownloaded = 0;
+        apk.totalBytesToDownload = 0;
+        this.emit();
+        apk.installStatus = 'unknown';
+      });
+      return;
+    }
     const play = this.play;
     if (!play) return;
     play.installStatus = 'installing';
@@ -289,17 +335,28 @@ export class SimulatedPlatform implements UpwellPlatform {
     });
   }
 
-  async startStoreUpdate(flow: StoreFlow, _ctx: StoreFlowContext): Promise<StoreFlowResult> {
+  async startStoreUpdate(flow: StoreFlow, ctx: StoreFlowContext): Promise<StoreFlowResult> {
     await delay(this.stepMs);
     if (flow === 'appStoreSheet') return 'dismissed';
     if (flow === 'storeLink') return 'opened';
+    if (flow === 'apkInstall') {
+      const apk = this.apk;
+      if (!apk || !ctx.apk) return 'failed';
+      if (apk.installStatus === 'downloaded' && apk.build === ctx.apk.build) {
+        if (ctx.apk.installWhenDone) this.install();
+        return 'accepted';
+      }
+      apk.build = ctx.apk.build;
+      this.runDownload(ctx.apk.installWhenDone);
+      return 'accepted';
+    }
     if (!this.userAccepts) return 'canceled';
     this.runDownload(flow === 'playImmediate');
     return 'accepted';
   }
 
   async completeStoreUpdate(): Promise<void> {
-    if (this.play?.installStatus === 'downloaded') this.install();
+    if (this.live?.installStatus === 'downloaded') this.install();
   }
 
   onStoreProgress(listener: (p: StoreProgress) => void) {
@@ -329,6 +386,18 @@ function playInfo(over: Partial<PlayStoreInfo> = {}): PlayStoreInfo {
     bytesDownloaded: 0,
     totalBytesToDownload: 0,
     ...over,
+  };
+}
+
+function apkInfo(): ApkStoreInfo {
+  return {
+    kind: 'apk',
+    build: null,
+    installStatus: 'unknown',
+    bytesDownloaded: 0,
+    totalBytesToDownload: 0,
+    silent: false,
+    error: null,
   };
 }
 
@@ -383,7 +452,9 @@ export async function createSimulation(
   scenario: SimulationScenario,
   options: SimulationOptions = {}
 ): Promise<SimulationSetup> {
-  const androidOnly = scenario === 'store.downloading' || scenario === 'store.readyToInstall';
+  const apkScenario = scenario === 'apk.recommended' || scenario === 'apk.required';
+  const androidOnly =
+    scenario === 'store.downloading' || scenario === 'store.readyToInstall' || apkScenario;
   const os: PlatformName = androidOnly
     ? 'android'
     : (options.platform ?? (Platform.OS === 'ios' ? 'ios' : 'android'));
@@ -397,7 +468,7 @@ export async function createSimulation(
 
   const latestRuntime = scenario === 'stranded' ? '3.4.0' : '3.3.0';
   const upToDate = scenario === 'upToDate' || scenario.startsWith('ota.') || scenario === 'error';
-  const required = scenario === 'store.required';
+  const required = scenario === 'store.required' || scenario === 'apk.required';
 
   const installed: BaseInstalledInfo = {
     platform: os,
@@ -409,14 +480,16 @@ export async function createSimulation(
         : upToDate
           ? String(LATEST.iosBuild)
           : '7',
-    installSource: os === 'android' ? 'play' : 'appStore',
+    installSource: os === 'android' ? (apkScenario ? 'sideload' : 'play') : 'appStore',
     installationId: 'simulated-install',
     osVersion: os === 'android' ? '15' : '18.0',
     regionCode: 'US',
   };
 
   let store: StoreInfo | null;
-  if (os === 'android') {
+  if (apkScenario) {
+    store = apkInfo();
+  } else if (os === 'android') {
     store = upToDate
       ? playInfo({
           updateAvailability: 'notAvailable',
@@ -448,11 +521,15 @@ export async function createSimulation(
     scenario === 'ota.downloading' ? stepMs * 10 : 0
   );
 
+  const policy =
+    scenario === 'error' ? null : simulatedPolicy(latestRuntime, LATEST.androidBuild, 300);
+  if (apkScenario && policy?.android) policy.android.apk = SIMULATED_APK;
+
   return {
     scenario,
     platform,
     ota,
-    policy: scenario === 'error' ? null : simulatedPolicy(latestRuntime, LATEST.androidBuild, 300),
+    policy,
     policyError: scenario === 'error' ? 'Simulated network error' : null,
     releases: simulatedReleases(runtime),
   };

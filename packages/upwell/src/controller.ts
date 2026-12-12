@@ -1,4 +1,5 @@
 import {
+  type AndroidPolicy,
   type Decision,
   type EngineConfig,
   type Explanation,
@@ -29,6 +30,7 @@ import {
 import type { OtaAdapter } from './ota/types';
 import { createNativePlatform } from './platform/nativePlatform';
 import type {
+  ApkTarget,
   BaseInstalledInfo,
   KeyValueStorage,
   StoreFlowContext,
@@ -627,7 +629,12 @@ export class UpwellController {
       ios?.appStoreId ??
       (store?.kind === 'appStore' && store.trackId != null ? String(store.trackId) : null);
 
-    const ctx: StoreFlowContext = { storeUrl, appStoreId, installed };
+    const ctx: StoreFlowContext = {
+      storeUrl,
+      appStoreId,
+      installed,
+      apk: chosen === 'apkInstall' ? this.apkTarget(d.kind === 'store.required') : null,
+    };
     let current = chosen;
     const run = async (f: StoreFlow) => {
       current = f;
@@ -663,7 +670,19 @@ export class UpwellController {
     }
   }
 
-  /** Installs a downloaded flexible update. The app restarts. */
+  /** The policy's APK of `latest`, for the `apkInstall` flow. */
+  private apkTarget(installWhenDone: boolean): ApkTarget | null {
+    const android = this.state.policy?.android as AndroidPolicy | undefined;
+    if (!android?.apk || !android.latest) return null;
+    return {
+      url: android.apk.url,
+      sha256: android.apk.sha256 ?? null,
+      build: String(android.latest.build),
+      installWhenDone,
+    };
+  }
+
+  /** Installs a downloaded flexible update or APK. The app restarts. */
   async completeStoreUpdate(): Promise<void> {
     this.setState({ busy: true });
     try {
@@ -750,13 +769,16 @@ export class UpwellController {
 
   /**
    * Call on app state changes. A downloaded flexible update the user put off is installed
-   * silently when the app goes to the background.
+   * silently when the app goes to the background; so is an APK, when Android installs it
+   * without asking (an install prompt can't come up over another app).
    */
   handleAppStateChange(next: 'active' | 'background' | 'inactive' | string): void {
+    const store = this.state.store;
     if (
       next === 'background' &&
       this.state.decision.kind === 'store.readyToInstall' &&
-      this.state.dismissed
+      this.state.dismissed &&
+      (store?.kind !== 'apk' || store.silent)
     ) {
       void this.completeStoreUpdate();
     }
@@ -819,8 +841,24 @@ export class UpwellController {
       void this.check({ force: true });
       return;
     }
-    if (store?.kind !== 'play') return;
-    this.setState({ store: { ...store, ...p } });
+    if (store?.kind === 'apk') {
+      this.setState({
+        store: {
+          ...store,
+          installStatus: p.installStatus,
+          bytesDownloaded: p.bytesDownloaded,
+          totalBytesToDownload: p.totalBytesToDownload,
+          build: p.build !== undefined ? p.build : store.build,
+          error: p.error ?? null,
+          silent: p.silent ?? store.silent,
+        },
+      });
+    } else if (store?.kind === 'play') {
+      const { installStatus, bytesDownloaded, totalBytesToDownload } = p;
+      this.setState({ store: { ...store, installStatus, bytesDownloaded, totalBytesToDownload } });
+    } else {
+      return;
+    }
     if (p.installStatus === 'downloaded') this.dismissedKinds.delete('store.readyToInstall');
     this.recompute();
   }

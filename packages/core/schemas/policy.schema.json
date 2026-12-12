@@ -13,7 +13,30 @@
       "const": 1
     },
     "android": {
-      "$ref": "#/definitions/platformPolicy"
+      "allOf": [
+        {
+          "$ref": "#/definitions/platformPolicy"
+        }
+      ],
+      "properties": {
+        "apk": {
+          "type": "object",
+          "required": ["url"],
+          "description": "The APK of latest, for installs that didn't come from Google Play. Sideloaded installs download and install it themselves (needs REQUEST_INSTALL_PACKAGES: the config plugin's apkUpdates option). It must be signed with the installed app's key.",
+          "properties": {
+            "url": {
+              "type": "string",
+              "pattern": "^https?://\\S+$",
+              "description": "http(s) URL of the APK file."
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "description": "Hex SHA-256 of the file, checked before installing."
+            }
+          }
+        }
+      }
     },
     "ios": {
       "allOf": [

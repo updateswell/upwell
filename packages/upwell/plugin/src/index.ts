@@ -1,4 +1,5 @@
 import {
+  AndroidConfig,
   type ConfigPlugin,
   createRunOncePlugin,
   withAndroidManifest,
@@ -14,7 +15,16 @@ export interface UpwellPluginProps {
    * Upwell itself doesn't need this. Default true.
    */
   storeUrlQueries?: boolean;
+  /**
+   * Lets sideloaded installs download and install the policy's `android.apk` themselves, by
+   * declaring `REQUEST_INSTALL_PACKAGES`. Only for apps distributed outside Google Play: Play
+   * restricts that permission. Default false.
+   */
+  apkUpdates?: boolean;
 }
+
+const OPTIONS = ['playAppUpdateVersion', 'storeUrlQueries', 'apkUpdates'];
+const INSTALL_PERMISSION = 'android.permission.REQUEST_INSTALL_PACKAGES';
 
 const pkg = { name: 'upwell', version: '0.0.1' };
 try {
@@ -30,7 +40,7 @@ export function validateProps(props: unknown): UpwellPluginProps {
   if (typeof props !== 'object') throw new Error('[upwell] plugin options must be an object');
   const p = props as Record<string, unknown>;
   for (const key of Object.keys(p)) {
-    if (key !== 'playAppUpdateVersion' && key !== 'storeUrlQueries') {
+    if (!OPTIONS.includes(key)) {
       throw new Error(`[upwell] unknown plugin option "${key}"`);
     }
   }
@@ -40,8 +50,10 @@ export function validateProps(props: unknown): UpwellPluginProps {
   ) {
     throw new Error('[upwell] playAppUpdateVersion must look like "2.1.0"');
   }
-  if (p.storeUrlQueries !== undefined && typeof p.storeUrlQueries !== 'boolean') {
-    throw new Error('[upwell] storeUrlQueries must be a boolean');
+  for (const key of ['storeUrlQueries', 'apkUpdates']) {
+    if (p[key] !== undefined && typeof p[key] !== 'boolean') {
+      throw new Error(`[upwell] ${key} must be a boolean`);
+    }
   }
   return p as UpwellPluginProps;
 }
@@ -82,6 +94,9 @@ const withMarketQuery: ConfigPlugin = (config) =>
     return c;
   });
 
+const withInstallPermission: ConfigPlugin = (config) =>
+  AndroidConfig.Permissions.withPermissions(config, [INSTALL_PERMISSION]);
+
 const withStoreSchemes: ConfigPlugin = (config) =>
   withInfoPlist(config, (c) => {
     const schemes = new Set<string>(
@@ -100,6 +115,7 @@ const withUpwell: ConfigPlugin<UpwellPluginProps | void> = (config, rawProps) =>
     config = withMarketQuery(config);
     config = withStoreSchemes(config);
   }
+  if (props.apkUpdates) config = withInstallPermission(config);
   return config;
 };
 

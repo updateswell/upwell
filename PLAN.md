@@ -32,7 +32,8 @@ Plus **transparent OTA**: every OTA release is described to users (in-app "What'
 ### Non-goals (v1)
 - Hosting OTA bundles (expo-updates / hot-updater already do that).
 - A hosted backend or dashboard.
-- Huawei AppGallery, sideload/self-update APK installs.
+- Huawei AppGallery.
+- ~~sideload/self-update APK installs~~: added in 0.3 (`android.apk`, the `apkInstall` flow; see docs/plans/10-apk-updates.md).
 
 ## 3. Decisions taken
 

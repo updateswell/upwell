@@ -29,6 +29,7 @@ describe('config plugin', () => {
     expect(() => validateProps({ nope: 1 })).toThrow('unknown plugin option "nope"');
     expect(() => validateProps({ playAppUpdateVersion: 'latest' })).toThrow('must look like');
     expect(() => validateProps({ storeUrlQueries: 'yes' })).toThrow('must be a boolean');
+    expect(() => validateProps({ apkUpdates: 1 })).toThrow('apkUpdates must be a boolean');
   });
 
   it('sets the Play Core version in gradle.properties', async () => {
@@ -39,6 +40,20 @@ describe('config plugin', () => {
     expect(props).toEqual([
       { type: 'property', key: 'upwellPlayAppUpdateVersion', value: '2.1.0' },
     ]);
+  });
+
+  it('declares REQUEST_INSTALL_PACKAGES only with apkUpdates', async () => {
+    const manifest = () => ({
+      manifest: { $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' } },
+    });
+    const withApk = JSON.stringify(
+      await runMod(withUpwell(base(), { apkUpdates: true }), 'android', 'manifest', manifest())
+    );
+    const without = JSON.stringify(
+      await runMod(withUpwell(base()), 'android', 'manifest', manifest())
+    );
+    expect(withApk).toContain('android.permission.REQUEST_INSTALL_PACKAGES');
+    expect(without).not.toContain('REQUEST_INSTALL_PACKAGES');
   });
 
   it('adds a market:// query on Android once', async () => {

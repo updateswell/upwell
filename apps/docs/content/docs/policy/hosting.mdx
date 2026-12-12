@@ -80,6 +80,33 @@ Anything that serves HTTPS works, and Upwell never needs an account:
 | Your API | Return the JSON from any endpoint. You can generate it, e.g. from your release pipeline |
 | Firebase Remote Config, LaunchDarkly, … | Use a [custom source](/docs/guides/custom-sources-and-adapters) |
 
+### Your own API
+
+If your app has a backend and an admin dashboard, the policy can live there: keep it in your
+database, return it from a public endpoint, and let the people who ship builds edit it. Validate
+every save with `validatePolicy()` from [`@upwell/core`](/docs/reference/core) (no dependencies,
+runs in Node, Bun and Workers), so a typo never reaches devices:
+
+```ts
+import { validatePolicy } from '@upwell/core';
+
+app.put('/admin/app-policy', async (req, res) => {
+  const result = validatePolicy(req.body);
+  if (!result.ok) return res.status(400).json({ errors: result.errors });
+  await db.settings.save('upwell-policy', result.value);
+  res.json({ warnings: result.warnings });
+});
+
+app.get('/app/policy.json', async (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json(await db.settings.get('upwell-policy'));
+});
+```
+
+Generate the parts your release pipeline knows (`latest`, `android.apk` from the build artifact)
+and let admins own the rest (`minimum`, `rollout`, messages). Keep the endpoint public and free of
+user data: every install fetches the same document.
+
 Check a self-hosted URL the way a device sees it with
 `npx @upwell/cli doctor --policy-url <url>`: HTTPS, reachable, valid, and cached for 5 minutes or
 less.

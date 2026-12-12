@@ -1,5 +1,7 @@
 import { isInRollout, rolloutBucket } from './rollout';
 import type {
+  AndroidPolicy,
+  ApkStoreInfo,
   AppStoreInfo,
   Decision,
   DecisionInput,
@@ -73,12 +75,14 @@ export function explain(input: DecisionInput): Explanation {
   const cfg: EngineConfig = { ...DEFAULT_ENGINE_CONFIG, ...input.config };
   const platform = installed.platform;
   const policy = input.policy ?? null;
-  const p: (PlatformPolicy & Partial<IosPolicy>) | undefined = policy?.[platform];
+  const p: (PlatformPolicy & Partial<IosPolicy> & Partial<AndroidPolicy>) | undefined =
+    policy?.[platform];
   const store = input.store ?? null;
   const play: PlayStoreInfo | null =
     platform === 'android' && store?.kind === 'play' ? store : null;
   const appStore: AppStoreInfo | null =
     platform === 'ios' && store?.kind === 'appStore' ? store : null;
+  const apk: ApkStoreInfo | null = platform === 'android' && store?.kind === 'apk' ? store : null;
   const prompts = input.prompts ?? {};
 
   log(
@@ -200,6 +204,22 @@ export function explain(input: DecisionInput): Explanation {
   const selectFlow = (required: boolean, minimumBuild?: string): StoreFlow => {
     if (platform === 'android') {
       if (installed.installSource !== 'play') {
+        // The APK is the build of `latest`; only offer it when that is what this install moves to.
+        if (p?.apk && targetFromPolicyLatest) {
+          if (installed.installSource !== 'sideload') {
+            log(
+              `flow: installed from ${installed.installSource}; APK updates only run on sideloaded release builds; using store link`
+            );
+            return 'storeLink';
+          }
+          if (!apk) {
+            log(
+              'flow: policy has an APK, but this build cannot install it (add REQUEST_INSTALL_PACKAGES); using store link'
+            );
+            return 'storeLink';
+          }
+          return 'apkInstall';
+        }
         log(`flow: installed from ${installed.installSource}, not Play; using store link`);
         return 'storeLink';
       }
@@ -310,6 +330,49 @@ export function explain(input: DecisionInput): Explanation {
         target: playTarget,
         because: `store: Play update ${play.installStatus}`,
       });
+    }
+  }
+
+  // ── APK download or install in progress (live state wins) ────────────────
+  if (apk && p?.apk) {
+    const status = apk.installStatus;
+    if (status === 'failed' || status === 'canceled') {
+      log(`apk: last attempt ${status}${apk.error ? ` (${apk.error})` : ''}`);
+    } else if (apk.build && status !== 'unknown' && status !== 'installed') {
+      if (!target || !target.build || compareVersions(apk.build, target.build) !== 0) {
+        log(
+          target?.build
+            ? `apk: ${status} build ${apk.build} is not latest ${target.build}; ignoring it`
+            : `apk: ${status} build ${apk.build} is not newer than installed ${describeInstalled(installed)}; ignoring it`
+        );
+      } else if (status === 'downloaded' && required) {
+        // "Restart to update" can be put off; a required update can't.
+        log(
+          `apk: build ${apk.build} downloaded; required, so it installs from the blocking screen`
+        );
+      } else if (status === 'downloaded') {
+        return finish({
+          kind: 'store.readyToInstall',
+          target,
+          because: 'store: APK downloaded, restart to install',
+        });
+      } else {
+        const total = apk.totalBytesToDownload;
+        return finish({
+          kind: 'store.downloading',
+          progress:
+            status === 'installing'
+              ? 1
+              : total > 0
+                ? Math.min(1, apk.bytesDownloaded / total)
+                : null,
+          bytesDownloaded: apk.bytesDownloaded,
+          totalBytesToDownload: total,
+          required: !!required,
+          target,
+          because: `store: APK ${status}`,
+        });
+      }
     }
   }
 

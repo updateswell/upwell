@@ -26,17 +26,33 @@ export type BaseInstalledInfo = Omit<InstalledInfo, 'runtimeVersion' | 'otaUpdat
   embeddedRuntimeVersion?: string | null;
 };
 
+/** The policy's `android.apk`, resolved for the `apkInstall` flow. */
+export interface ApkTarget {
+  url: string;
+  sha256: string | null;
+  /** versionCode of the APK (the policy's `latest.build`). */
+  build: string;
+  /** Install right after downloading (required updates), instead of waiting for a restart. */
+  installWhenDone: boolean;
+}
+
 export interface StoreFlowContext {
   storeUrl: string | null;
   appStoreId: string | null;
   installed: BaseInstalledInfo;
+  /** Set for the `apkInstall` flow. */
+  apk?: ApkTarget | null;
 }
 
-/** Live Play install progress pushed by the platform. */
+/** Live install progress pushed by the platform: Play's, or a self-hosted APK's. */
 export interface StoreProgress {
   installStatus: PlayInstallStatus;
   bytesDownloaded: number;
   totalBytesToDownload: number;
+  /** APK updates: the APK's versionCode, the last error, and whether installs are silent. */
+  build?: string | null;
+  error?: string | null;
+  silent?: boolean;
 }
 
 /**
@@ -53,7 +69,7 @@ export interface UpwellPlatform {
     policy: PlatformPolicy | undefined
   ): Promise<StoreInfo | null>;
   startStoreUpdate(flow: StoreFlow, ctx: StoreFlowContext): Promise<StoreFlowResult>;
-  /** Installs a downloaded flexible update (the app restarts). */
+  /** Installs a downloaded flexible update or APK (the app restarts). */
   completeStoreUpdate(): Promise<void>;
   onStoreProgress(listener: (progress: StoreProgress) => void): () => void;
 }

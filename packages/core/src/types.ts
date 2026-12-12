@@ -69,6 +69,23 @@ export interface PlatformPolicy {
   storeUrl?: string;
 }
 
+/**
+ * An APK of `latest` that sideloaded installs download and install themselves (apps distributed
+ * outside Google Play: internal, enterprise, field-staff apps). Needs `REQUEST_INSTALL_PACKAGES`
+ * (the config plugin's `apkUpdates` option). The APK must be signed with the installed app's key.
+ */
+export interface ApkRef {
+  /** http(s) URL of the APK file. */
+  url: string;
+  /** Hex SHA-256 of the file. Checked before installing when set. */
+  sha256?: string;
+}
+
+export interface AndroidPolicy extends PlatformPolicy {
+  /** The APK of `latest`, for installs that didn't come from Google Play. */
+  apk?: ApkRef;
+}
+
 export interface IosPolicy extends PlatformPolicy {
   /** Numeric App Store id, used for the in-app App Store sheet. */
   appStoreId?: string;
@@ -78,7 +95,7 @@ export interface IosPolicy extends PlatformPolicy {
 
 export interface Policy {
   schemaVersion: 1;
-  android?: PlatformPolicy;
+  android?: AndroidPolicy;
   ios?: IosPolicy;
 }
 
@@ -120,7 +137,25 @@ export interface AppStoreInfo {
   trackViewUrl: string | null;
 }
 
-export type StoreInfo = PlayStoreInfo | AppStoreInfo;
+/**
+ * State of a self-hosted APK update (`android.apk`), reported by the native module for
+ * sideloaded installs that may install packages.
+ */
+export interface ApkStoreInfo {
+  kind: 'apk';
+  /** versionCode of the APK being downloaded or downloaded; null when there is none. */
+  build: string | null;
+  /** Same values as Play's; `unknown` = nothing downloaded. */
+  installStatus: PlayInstallStatus;
+  bytesDownloaded: number;
+  totalBytesToDownload: number;
+  /** Android can install it without asking the user (Android 12+, the app installed itself before). */
+  silent: boolean;
+  /** Why the last download or install failed. */
+  error?: string | null;
+}
+
+export type StoreInfo = PlayStoreInfo | AppStoreInfo | ApkStoreInfo;
 
 // ─── OTA ─────────────────────────────────────────────────────────────────────
 
@@ -167,7 +202,9 @@ export interface DecisionInput {
 
 // ─── Decision ────────────────────────────────────────────────────────────────
 
-export type StoreFlow = 'playImmediate' | 'playFlexible' | 'appStoreSheet' | 'storeLink';
+/** `apkInstall`: download the policy's `android.apk` and install it (sideloaded Android). */
+export type StoreFlow =
+  'playImmediate' | 'playFlexible' | 'apkInstall' | 'appStoreSheet' | 'storeLink';
 
 /** How a store flow ended. See the store flows docs for what each platform reports. */
 export type StoreFlowResult =

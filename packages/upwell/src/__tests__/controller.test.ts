@@ -515,6 +515,8 @@ describe('UpwellController', () => {
       'ota.downloading': ['ota.downloading'],
       'ota.ready': ['ota.downloading', 'ota.ready'],
       error: ['error'],
+      'apk.recommended': ['store.recommended'],
+      'apk.required': ['store.required'],
     };
 
     it.each(SIMULATION_SCENARIOS)('%s', async (scenario) => {
@@ -542,6 +544,94 @@ describe('UpwellController', () => {
       expect(d.kind).toBe('store.recommended');
       expect(c.getState().simulation).toBeNull();
     });
+  });
+});
+
+describe('APK updates (sideloaded Android)', () => {
+  const APK = { url: 'https://example.com/app-340.apk', sha256: 'b'.repeat(64) };
+  const apkStore = (): StoreInfo => ({
+    kind: 'apk',
+    build: null,
+    installStatus: 'unknown',
+    bytesDownloaded: 0,
+    totalBytesToDownload: 0,
+    silent: false,
+    error: null,
+  });
+  const sideloaded = (build = '330') => {
+    const p = platform({
+      installed: { installSource: 'sideload', buildNumber: build },
+      store: apkStore(),
+    });
+    const c = controller({
+      platform: p,
+      policy: staticSource(policyFixture({ android: { apk: APK, recommendAfterDays: 0 } })),
+    });
+    return { p, c };
+  };
+
+  it('downloads the APK, then installs it when the user restarts', async () => {
+    const { p, c } = sideloaded();
+    const start = jest.spyOn(p, 'startStoreUpdate');
+    expect(await c.check()).toMatchObject({ kind: 'store.recommended', flow: 'apkInstall' });
+    expect(await c.startUpdate()).toBe('accepted');
+    expect(start.mock.calls[0]![1].apk).toEqual({ ...APK, build: '340', installWhenDone: false });
+    await waitFor(() => c.getState().decision.kind === 'store.readyToInstall');
+    await c.startUpdate();
+    await waitFor(() => c.getState().installed?.buildNumber === '340');
+    await waitFor(() => c.getState().decision.kind === 'upToDate');
+    c.dispose();
+  });
+
+  it('installs a required APK as soon as it is downloaded', async () => {
+    const { p, c } = sideloaded('290');
+    const start = jest.spyOn(p, 'startStoreUpdate');
+    expect(await c.check()).toMatchObject({ kind: 'store.required', flow: 'apkInstall' });
+    await c.startUpdate();
+    expect(start.mock.calls[0]![1].apk?.installWhenDone).toBe(true);
+    const seen = new Set<string>();
+    c.subscribe((st) => seen.add(st.decision.kind));
+    await waitFor(() => c.getState().installed?.buildNumber === '340');
+    expect(seen.has('store.readyToInstall')).toBe(false);
+    c.dispose();
+  });
+
+  it('does not install in the background when Android would have to ask', async () => {
+    const { p, c } = sideloaded();
+    await c.check();
+    await c.startUpdate();
+    await waitFor(() => c.getState().decision.kind === 'store.readyToInstall');
+    c.dismiss();
+    const complete = jest.spyOn(p, 'completeStoreUpdate');
+    c.handleAppStateChange('background');
+    expect(complete).not.toHaveBeenCalled();
+    c.dispose();
+  });
+
+  it('installs a put-off APK in the background when Android allows it silently', async () => {
+    const { p, c } = sideloaded();
+    await c.check();
+    await c.startUpdate();
+    await waitFor(() => c.getState().decision.kind === 'store.readyToInstall');
+    const store = c.getState().store;
+    if (store?.kind === 'apk') store.silent = true;
+    c.dismiss();
+    const complete = jest.spyOn(p, 'completeStoreUpdate');
+    c.handleAppStateChange('background');
+    expect(complete).toHaveBeenCalled();
+    c.dispose();
+  });
+
+  it('reports a failed download and offers the update again', async () => {
+    const { p, c } = sideloaded();
+    p.failApkDownload = 'checksum mismatch';
+    await c.check();
+    await c.startUpdate();
+    await waitFor(() =>
+      c.getState().trace.includes('apk: last attempt failed (checksum mismatch)')
+    );
+    expect(c.getState().decision).toMatchObject({ kind: 'store.recommended', flow: 'apkInstall' });
+    c.dispose();
   });
 });
 

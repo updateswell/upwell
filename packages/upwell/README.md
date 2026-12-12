@@ -8,13 +8,14 @@
 **No user left on an old build.** One library that decides, on every launch and foreground,
 what kind of update a React Native / Expo user needs, and drives it end to end:
 
-| Situation | What Upwell does |
-|---|---|
-| Native build below your `minimum` | **Required** update: Play immediate flow on Android, blocking screen + App Store sheet on iOS |
-| OTA update for this runtime | Downloads it silently, applies it on next launch, after a "Restart" prompt, or immediately |
-| Native build too old for the latest OTA runtime (**stranded**) | Recommends a store update, then requires it after N days |
-| Newer build in the store | **Flexible** update on Android (background download, "Restart to update"), App Store sheet on iOS, with snooze and frequency caps |
-| Nothing to do | Stays out of the way |
+| Situation                                                      | What Upwell does                                                                                                                  |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Native build below your `minimum`                              | **Required** update: Play immediate flow on Android, blocking screen + App Store sheet on iOS                                     |
+| OTA update for this runtime                                    | Downloads it silently, applies it on next launch, after a "Restart" prompt, or immediately                                        |
+| Native build too old for the latest OTA runtime (**stranded**) | Recommends a store update, then requires it after N days                                                                          |
+| Newer build in the store                                       | **Flexible** update on Android (background download, "Restart to update"), App Store sheet on iOS, with snooze and frequency caps |
+| Sideloaded Android app (no store) with an APK in the policy    | Downloads the new APK, checks it, and installs it; silently on Android 12+ after the first time                                   |
+| Nothing to do                                                  | Stays out of the way                                                                                                              |
 
 Plus **transparent OTA**: every OTA release can be described to users with an in-app "What's new"
 and an "Updated" sheet, from a `releases.json` you publish next to your policy.
@@ -65,10 +66,11 @@ The config plugin is optional:
 }
 ```
 
-| Option | Default | |
-|---|---|---|
-| `playAppUpdateVersion` | `2.1.0` | Play Core `app-update` version |
-| `storeUrlQueries` | `true` | Declares `market://` (Android) and `itms-apps` (iOS) so `Linking.canOpenURL()` works for them |
+| Option                 | Default |                                                                                                                                                                                                 |
+| ---------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playAppUpdateVersion` | `2.1.0` | Play Core `app-update` version                                                                                                                                                                  |
+| `storeUrlQueries`      | `true`  | Declares `market://` (Android) and `itms-apps` (iOS) so `Linking.canOpenURL()` works for them                                                                                                   |
+| `apkUpdates`           | `false` | Declares `REQUEST_INSTALL_PACKAGES`, so sideloaded installs can update from the policy's `android.apk` ([APK updates](https://docs.upwell.run/guides/apk-updates)). Not for apps on Google Play |
 
 ## Quick start
 
@@ -105,7 +107,11 @@ To **force updates** and catch **stranded installs**, add a policy: publish a `p
     "latest": { "version": "3.4.0", "build": 340, "releasedAt": "2026-10-18" },
     "minimum": { "version": "3.0.0", "build": 300 },
     "recommendAfterDays": 2,
-    "ota": { "latestRuntimeVersion": "3.4.0", "applyMode": "nextLaunch", "strandedRequireAfterDays": 14 }
+    "ota": {
+      "latestRuntimeVersion": "3.4.0",
+      "applyMode": "nextLaunch",
+      "strandedRequireAfterDays": 14
+    }
   },
   "ios": {
     "appStoreId": "1234567890",
@@ -131,21 +137,22 @@ in editors; the runtime validator is stricter (for example, `minimum` above `lat
 and its errors appear in `explain()`. Unknown keys are ignored with a warning, so newer policies
 don't break older app versions.
 
-| Field (per platform) | Meaning |
-|---|---|
-| `latest` | `{ version, build, releasedAt? }` of the newest store build |
-| `minimum` | Installs below this must update |
-| `recommendAfterDays` | Prompt once the update is this many days old (default `0`) |
-| `requireAfterDays` | Escalate to required after this many days (default: never) |
-| `rollout` | % of installs (0–100) that see recommendations (default `100`) |
-| `ota.latestRuntimeVersion` | Runtime your newest OTA updates target; other runtimes are *stranded* |
-| `ota.applyMode` | `nextLaunch` · `prompt` · `immediate` (default `nextLaunch`) |
-| `ota.strandedRequireAfterDays` | Stranded installs must update after this many days |
-| `message` | `{ title, body, releaseNotesUrl }` for recommended updates |
-| `requiredMessage` | Same shape, for the blocking screen (default: built-in copy) |
-| `storeUrl` | Overrides the store link |
-| `ios.appStoreId` | Numeric App Store id, for the in-app App Store sheet |
-| `ios.country` | Storefront for the App Store lookup (default: device region) |
+| Field (per platform)           | Meaning                                                                                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `latest`                       | `{ version, build, releasedAt? }` of the newest store build                                                                                         |
+| `minimum`                      | Installs below this must update                                                                                                                     |
+| `recommendAfterDays`           | Prompt once the update is this many days old (default `0`)                                                                                          |
+| `requireAfterDays`             | Escalate to required after this many days (default: never)                                                                                          |
+| `rollout`                      | % of installs (0–100) that see recommendations (default `100`)                                                                                      |
+| `ota.latestRuntimeVersion`     | Runtime your newest OTA updates target; other runtimes are _stranded_                                                                               |
+| `ota.applyMode`                | `nextLaunch` · `prompt` · `immediate` (default `nextLaunch`)                                                                                        |
+| `ota.strandedRequireAfterDays` | Stranded installs must update after this many days                                                                                                  |
+| `message`                      | `{ title, body, releaseNotesUrl }` for recommended updates                                                                                          |
+| `requiredMessage`              | Same shape, for the blocking screen (default: built-in copy)                                                                                        |
+| `storeUrl`                     | Overrides the store link                                                                                                                            |
+| `android.apk`                  | `{ url, sha256? }`: the APK of `latest`, which sideloaded installs download and install ([APK updates](https://docs.upwell.run/guides/apk-updates)) |
+| `ios.appStoreId`               | Numeric App Store id, for the in-app App Store sheet                                                                                                |
+| `ios.country`                  | Storefront for the App Store lookup (default: device region)                                                                                        |
 
 **Comparisons use build numbers**, versions are only for display. Android compares `versionCode`.
 iOS compares the version first, then `CFBundleVersion`, because many teams reset build numbers
@@ -161,8 +168,9 @@ When the policy can't be fetched or is invalid, Upwell uses the last good copy i
 
 `decide()` is a pure function, table-tested rule by rule:
 
-1. **Install source gate.** Play flows only run for installs from Play. Anything else (sideloaded,
-   other stores, dev builds) gets a store-link prompt instead of a crash.
+1. **Install source gate.** Play flows only run for installs from Play. Sideloaded release builds
+   install the policy's `android.apk` when there is one; anything else (other stores, dev builds)
+   gets a store-link prompt instead of a crash.
 2. **Required** when the installed build is below `minimum`.
 3. **OTA**: an update for the current runtime is downloaded and applied per `applyMode`.
 4. **Stranded**: the installed runtime isn't `ota.latestRuntimeVersion` and a newer native build
@@ -223,18 +231,18 @@ function UpdateBadge() {
 
 `decision.kind` is one of:
 
-| Kind | Fields |
-|---|---|
-| `upToDate` | `snoozed?` when a recommendation is hidden by a snooze or cap |
-| `ota.downloading` | |
-| `ota.ready` | `applyMode` |
-| `store.recommended` | `reason` (`newerVersion` · `highPriority` · `stranded`), `flow`, `target`, `storeUrl`, `message` |
-| `store.downloading` | `progress` (0–1 or null), `bytesDownloaded`, `totalBytesToDownload`, `required` |
-| `store.readyToInstall` | `target` |
-| `store.required` | `reason` (`belowMinimum` · `stale` · `stranded`), `flow`, `target`, `storeUrl`, `message` (from `requiredMessage`) |
-| `error` | `reason` (no policy at all and nothing else to do) |
+| Kind                   | Fields                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `upToDate`             | `snoozed?` when a recommendation is hidden by a snooze or cap                                                      |
+| `ota.downloading`      |                                                                                                                    |
+| `ota.ready`            | `applyMode`                                                                                                        |
+| `store.recommended`    | `reason` (`newerVersion` · `highPriority` · `stranded`), `flow`, `target`, `storeUrl`, `message`                   |
+| `store.downloading`    | `progress` (0–1 or null), `bytesDownloaded`, `totalBytesToDownload`, `required`                                    |
+| `store.readyToInstall` | `target`                                                                                                           |
+| `store.required`       | `reason` (`belowMinimum` · `stale` · `stranded`), `flow`, `target`, `storeUrl`, `message` (from `requiredMessage`) |
+| `error`                | `reason` (no policy at all and nothing else to do)                                                                 |
 
-`flow` is `playImmediate`, `playFlexible`, `appStoreSheet` or `storeLink`. `startUpdate()` runs it,
+`flow` is `playImmediate`, `playFlexible`, `apkInstall`, `appStoreSheet` or `storeLink`. `startUpdate()` runs it,
 installs a downloaded flexible update, or restarts into a downloaded OTA update. A flexible update
 the user postponed is installed silently the next time the app goes to the background.
 
@@ -259,16 +267,16 @@ it and re-exports it). Policies can come from anywhere through a `PolicySource`
 
 `upwell/ui` ships themeable components with no Reanimated requirement:
 
-| Component | Shown for |
-|---|---|
-| `<UpdatePrompt />` | `store.recommended` ("Update" / "Later") |
-| `<DownloadProgressBanner />` | `store.downloading` |
-| `<RestartSnackbar />` | `store.readyToInstall`, `ota.ready` with `applyMode: "prompt"` |
-| `<ForceUpdateScreen />` | `store.required` (can't be dismissed) |
-| `<UpdatedSheet />` | Once after an OTA update was applied |
-| `<WhatsNew />` | OTA history for the running runtime |
-| `<UpwellUI />` | All of the above, picked by the current decision |
-| `<UpwellDevMenu />` | Dev tool: jump to any state, read the trace |
+| Component                    | Shown for                                                      |
+| ---------------------------- | -------------------------------------------------------------- |
+| `<UpdatePrompt />`           | `store.recommended` ("Update" / "Later")                       |
+| `<DownloadProgressBanner />` | `store.downloading`                                            |
+| `<RestartSnackbar />`        | `store.readyToInstall`, `ota.ready` with `applyMode: "prompt"` |
+| `<ForceUpdateScreen />`      | `store.required` (can't be dismissed)                          |
+| `<UpdatedSheet />`           | Once after an OTA update was applied                           |
+| `<WhatsNew />`               | OTA history for the running runtime                            |
+| `<UpwellUI />`               | All of the above, picked by the current decision               |
+| `<UpwellDevMenu />`          | Dev tool: jump to any state, read the trace                    |
 
 ```tsx
 <UpwellThemeProvider
@@ -323,7 +331,7 @@ step through every state in a dev build, or even in Expo Go:
 ```tsx
 const { simulate } = useAppUpdate();
 await simulate('store.downloading'); // or store.recommended, store.required, stranded, ota.ready, …
-await simulate(null);                // back to the real device
+await simulate(null); // back to the real device
 ```
 
 On Android, `store.recommended` and `store.required` run against Play's `FakeAppUpdateManager`

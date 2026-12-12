@@ -10,6 +10,7 @@ Every store decision (`store.recommended`, `store.required`) carries a `flow`. `
 | --- | --- | --- |
 | `playFlexible` | Android | Play's dialog, then a background download (`store.downloading`), then "Restart to update" (`store.readyToInstall`) |
 | `playImmediate` | Android | Play's full-screen update UI. The app restarts when it's done |
+| `apkInstall` | Android | Sideloaded installs with `android.apk` in the policy: background download, then Android's installer. See [APK updates](/docs/guides/apk-updates) |
 | `appStoreSheet` | iOS | The App Store product page, in-app (`SKStoreProductViewController`) |
 | `storeLink` | Both | The store app or web page, opened through `Linking` |
 
@@ -32,7 +33,9 @@ The native module detects where the binary came from:
 <Mermaid
   chart="
 flowchart TD
-  A{installSource = play?} -- no --> L[storeLink]
+  A{installSource = play?} -- no --> P{policy has android.apk and the app can install it?}
+  P -- yes --> K[apkInstall]
+  P -- no --> L[storeLink]
   A -- yes --> B{Play reports an update?}
   B -- no --> L
   B -- yes --> C{required?}
@@ -53,7 +56,8 @@ Two safety checks are worth knowing:
   (or before Play has rolled it out to this device), a required update falls back to the store link
   instead of starting a Play flow that can't satisfy the minimum.
 - **Play is never asked about installs it didn't make.** Sideloaded and dev builds skip the Play API
-  entirely.
+  entirely. Sideloaded release builds can update from your own APK instead
+  ([APK updates](/docs/guides/apk-updates)).
 
 If a Play flow fails or throws, Upwell falls back to the store link.
 
