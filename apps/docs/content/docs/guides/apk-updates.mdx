@@ -36,8 +36,10 @@ new native builds. Together they keep sideloaded installs as current as store in
 }
 ```
 
-This declares `REQUEST_INSTALL_PACKAGES`. Only use it for apps **not** on Google Play: Play
-restricts that permission to apps whose core purpose is installing packages.
+This declares `REQUEST_INSTALL_PACKAGES`, and `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, without
+which Android 12+ shows its "Update this app?" dialog on every update. Only use it for apps **not**
+on Google Play: Play restricts `REQUEST_INSTALL_PACKAGES` to apps whose core purpose is installing
+packages.
 
 </Step>
 <Step>
@@ -81,8 +83,9 @@ back), and once to confirm the update. From then on, Android 12+ installs update
 without asking.
 
 Android doesn't reopen an app that updated itself. Upwell reopens it after the update when the app
-is allowed to start from the background (for example, it holds "Display over other apps");
-otherwise the user opens it from the launcher.
+is allowed to start from the background (for example, it holds "Display over other apps"). Android
+10+ usually blocks that, so Upwell also posts an "<App> updated · Tap to open" notification (when
+the app may post notifications) and clears it once the app is open again.
 
 A downloaded update the user put off ("Later" on the restart bar) installs when the app goes to
 the background, but only when Android won't ask: an install dialog can't appear over another app.

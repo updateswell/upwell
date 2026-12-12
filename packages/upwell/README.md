@@ -66,11 +66,11 @@ The config plugin is optional:
 }
 ```
 
-| Option                 | Default |                                                                                                                                                                                                 |
-| ---------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `playAppUpdateVersion` | `2.1.0` | Play Core `app-update` version                                                                                                                                                                  |
-| `storeUrlQueries`      | `true`  | Declares `market://` (Android) and `itms-apps` (iOS) so `Linking.canOpenURL()` works for them                                                                                                   |
-| `apkUpdates`           | `false` | Declares `REQUEST_INSTALL_PACKAGES`, so sideloaded installs can update from the policy's `android.apk` ([APK updates](https://docs.upwell.run/guides/apk-updates)). Not for apps on Google Play |
+| Option                 | Default |                                                                                                                                                                                                                                             |
+| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playAppUpdateVersion` | `2.1.0` | Play Core `app-update` version                                                                                                                                                                                                              |
+| `storeUrlQueries`      | `true`  | Declares `market://` (Android) and `itms-apps` (iOS) so `Linking.canOpenURL()` works for them                                                                                                                                               |
+| `apkUpdates`           | `false` | Declares `REQUEST_INSTALL_PACKAGES` (and `UPDATE_PACKAGES_WITHOUT_USER_ACTION`), so sideloaded installs can update from the policy's `android.apk` ([APK updates](https://docs.upwell.run/guides/apk-updates)). Not for apps on Google Play |
 
 ## Quick start
 

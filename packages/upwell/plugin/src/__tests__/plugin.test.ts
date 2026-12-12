@@ -42,7 +42,7 @@ describe('config plugin', () => {
     ]);
   });
 
-  it('declares REQUEST_INSTALL_PACKAGES only with apkUpdates', async () => {
+  it('declares the APK install permissions only with apkUpdates', async () => {
     const manifest = () => ({
       manifest: { $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' } },
     });
@@ -53,7 +53,9 @@ describe('config plugin', () => {
       await runMod(withUpwell(base()), 'android', 'manifest', manifest())
     );
     expect(withApk).toContain('android.permission.REQUEST_INSTALL_PACKAGES');
+    expect(withApk).toContain('android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION');
     expect(without).not.toContain('REQUEST_INSTALL_PACKAGES');
+    expect(without).not.toContain('UPDATE_PACKAGES_WITHOUT_USER_ACTION');
   });
 
   it('adds a market:// query on Android once', async () => {

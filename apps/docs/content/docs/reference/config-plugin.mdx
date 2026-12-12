@@ -31,7 +31,7 @@ The config plugin is optional. Upwell autolinks and works without it.
     apkUpdates: {
       type: 'boolean',
       default: 'false',
-      description: 'Declares REQUEST_INSTALL_PACKAGES, so sideloaded installs can download and install the policy\'s android.apk (see APK updates). Only for apps not distributed through Google Play.',
+      description: 'Declares REQUEST_INSTALL_PACKAGES and UPDATE_PACKAGES_WITHOUT_USER_ACTION, so sideloaded installs can download and install the policy\'s android.apk (see APK updates). Only for apps not distributed through Google Play.',
     },
   }}
 />
@@ -43,7 +43,7 @@ Unknown options and malformed values fail the prebuild with an `[upwell]` error,
 | Platform | Change |
 | --- | --- |
 | Android | `upwellPlayAppUpdateVersion=<version>` in `gradle.properties` (only when the option is set) |
-| Android | `REQUEST_INSTALL_PACKAGES` permission (only with `apkUpdates: true`) |
+| Android | `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION` permissions (only with `apkUpdates: true`) |
 | Android | A `<queries>` entry for `android.intent.action.VIEW` with the `market` scheme |
 | iOS | `itms-apps` and `itms-beta` added to `LSApplicationQueriesSchemes` |
 

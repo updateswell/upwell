@@ -163,6 +163,7 @@ class UpwellModule : Module() {
     // An immediate update that the user left (home button) must be resumed, or the app keeps
     // running below the required version.
     OnActivityEntersForeground {
+      appContext.reactContext?.let { UpdatedNotice.clear(it) }
       apkUpdater?.onForeground()
       if (!immediateRequested) return@OnActivityEntersForeground
       val activity = appContext.currentActivity ?: return@OnActivityEntersForeground

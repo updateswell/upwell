@@ -25,13 +25,17 @@ each user to reinstall by hand.
 - **Checks before installing:** SHA-256 (when given), package name, versionCode, signing
   certificate overlap with the installed app (overlap, not equality, so key rotation works).
 - **Install:** PackageInstaller session with `USER_ACTION_NOT_REQUIRED` on Android 12+: silent when
-  the app is the installer of record, which it becomes after its first self-update. The first time
+  the app is the installer of record, which it becomes after its first self-update, and declares
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (found in the Tutelo emulator run: without it the dialog
+  shows on every update). The first time
   needs "Install unknown apps" (Upwell opens Settings and continues on return) and one confirmation.
 - **Background install** of a put-off update only when `silent`; a confirmation dialog can't come up
   over another app.
 - **Relaunch:** Android doesn't reopen a self-updated app. A `MY_PACKAGE_REPLACED` receiver reopens
   it, only for installs Upwell started within 15 minutes, and only works when the app may start
-  activities from the background.
+  activities from the background. Android 10+ blocks that silently (seen in the Tutelo run:
+  "Background activity launch blocked"), so the receiver first posts a tap-to-open notification
+  (channel `upwell-updates`), which the module clears when an activity comes to the foreground.
 - **Policy hosting for apps with a backend:** documented in `policy/hosting.mdx` (“Your own API”):
   store the policy in your database, validate saves with `validatePolicy()` from `@upwell/core`,
   serve it from a public endpoint, and generate `latest` / `apk` from the release pipeline. No
@@ -44,8 +48,13 @@ each user to reinstall by hand.
       scenarios, controller tests.
 - [x] Kotlin: `ApkUpdater`, install/replaced receivers, `ApkChecks` unit tests; module compiles.
 - [x] Config plugin `apkUpdates`, docs guide, README, changeset.
-- [ ] Real devices, through Tutelo: first update (permission + dialog), second update (silent on
-      Android 12+), relaunch, vivo / Xiaomi / Samsung installer quirks. Record findings here.
+- [x] Emulator (Android 17 image, Tutelo release builds, 2026-12-12): first update asks for
+      "Install unknown apps", Upwell resumes on return, one system confirm, app becomes installer
+      of record. Second update was **not** silent until the plugin also declared
+      `UPDATE_PACKAGES_WITHOUT_USER_ACTION`; with it, silent. Relaunch from the receiver is blocked
+      by Android; added the tap-to-open notification fallback.
+- [ ] Real devices, through Tutelo: same flow on vivo / Xiaomi / Samsung installers. Record
+      findings here.
 - [ ] `@upwell/cli`: `policy set apk --url … [--sha256 …]` (or fill it from `eas build --json`).
 
 ## Open questions

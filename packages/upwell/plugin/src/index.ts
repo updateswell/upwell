@@ -17,14 +17,19 @@ export interface UpwellPluginProps {
   storeUrlQueries?: boolean;
   /**
    * Lets sideloaded installs download and install the policy's `android.apk` themselves, by
-   * declaring `REQUEST_INSTALL_PACKAGES`. Only for apps distributed outside Google Play: Play
-   * restricts that permission. Default false.
+   * declaring `REQUEST_INSTALL_PACKAGES`, plus `UPDATE_PACKAGES_WITHOUT_USER_ACTION` so that on
+   * Android 12+ later updates install without the system's "Update this app?" dialog. Only for
+   * apps distributed outside Google Play: Play restricts the first permission. Default false.
    */
   apkUpdates?: boolean;
 }
 
 const OPTIONS = ['playAppUpdateVersion', 'storeUrlQueries', 'apkUpdates'];
-const INSTALL_PERMISSION = 'android.permission.REQUEST_INSTALL_PACKAGES';
+const APK_PERMISSIONS = [
+  'android.permission.REQUEST_INSTALL_PACKAGES',
+  // Without it Android 12+ ignores USER_ACTION_NOT_REQUIRED and always asks.
+  'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+];
 
 const pkg = { name: 'upwell', version: '0.0.1' };
 try {
@@ -95,7 +100,7 @@ const withMarketQuery: ConfigPlugin = (config) =>
   });
 
 const withInstallPermission: ConfigPlugin = (config) =>
-  AndroidConfig.Permissions.withPermissions(config, [INSTALL_PERMISSION]);
+  AndroidConfig.Permissions.withPermissions(config, APK_PERMISSIONS);
 
 const withStoreSchemes: ConfigPlugin = (config) =>
   withInfoPlist(config, (c) => {
