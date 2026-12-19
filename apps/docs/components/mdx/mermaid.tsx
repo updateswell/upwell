@@ -33,11 +33,11 @@ function MermaidContent({ chart }: { chart: string }) {
 
   const dark = resolvedTheme === 'dark';
   // Monochrome, per the Upwell design system (https://github.com/updateswell/platform/blob/main/BRAND.md).
-  const fg = dark ? '#fafafa' : '#0a0a0a';
-  const surface = dark ? '#111111' : '#ffffff';
-  const muted = dark ? '#a3a3a3' : '#737373';
-  const border = dark ? '#404040' : '#d4d4d4';
-  const subtle = dark ? '#1a1a1a' : '#f5f5f5';
+  const fg = dark ? '#efedea' : '#1d1b19';
+  const surface = dark ? '#1b1a18' : '#fcfbf9';
+  const muted = dark ? '#a49f98' : '#736f69';
+  const border = dark ? '#423f3b' : '#d7d3cd';
+  const subtle = dark ? '#22201e' : '#efedea';
 
   mermaid.initialize({
     startOnLoad: false,
@@ -61,7 +61,7 @@ function MermaidContent({ chart }: { chart: string }) {
       nodeBorder: fg,
       clusterBkg: subtle,
       clusterBorder: border,
-      edgeLabelBackground: dark ? '#0a0a0a' : '#fafafa',
+      edgeLabelBackground: dark ? '#151412' : '#f7f5f2',
       actorBkg: surface,
       actorBorder: fg,
       actorTextColor: fg,

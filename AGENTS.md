@@ -124,7 +124,8 @@ the schemas or the SDK changelog change.
 - Never build App Review detection or behave differently for reviewers. Never market Upwell as
   "Apple compliant".
 - Self-hosting must keep working: any URL or custom source for the policy, no required account.
-- Design: monochrome (toned-down black, white and warm greys) and Geist Mono. Brand source of truth:
+- Design: isometric line drawings on a toned-down monochrome (black, white and warm greys), Geist
+  for text and Geist Mono for code and labels. Brand source of truth:
   [`BRAND.md`](https://github.com/updateswell/platform/blob/main/BRAND.md) in `platform`; logos and
   banners are served from `https://upwell.run/brand/*`.
 - The policy and releases documents are public (apps download them); never put secrets in them.

@@ -2,7 +2,7 @@
 @import 'fumadocs-ui/css/black.css';
 @import 'fumadocs-ui/css/preset.css';
 
-/* Upwell design system: monochrome, toned down (warm off-white and off-black). Source of truth: https://github.com/updateswell/platform/blob/main/BRAND.md */
+/* Upwell design system: isometric drawings on a toned-down monochrome (warm off-white and off-black). Source of truth: https://github.com/updateswell/platform/blob/main/BRAND.md */
 @theme {
   --color-fd-background: #f7f5f2;
   --color-fd-foreground: #1d1b19;
@@ -34,7 +34,7 @@
   --color-neutral-900: #191816;
   --color-neutral-950: #0f0e0c;
 
-  --font-sans: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -61,26 +61,16 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* Monospace spaces are a full character wide; pull words a little closer. Code keeps its spacing. */
-body {
-  word-spacing: -0.12em;
-}
-pre,
-code,
-kbd {
-  word-spacing: normal;
-}
-
 html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
 }
 
-/* The logo, colored by the surrounding text color. */
+/* The compact isometric mark (upwell.run/brand/logo-compact.svg), colored by the surrounding text color. */
 .upwell-logo {
   display: inline-block;
-  aspect-ratio: 484 / 742;
+  aspect-ratio: 28 / 31;
   background-color: currentColor;
-  mask: url('/logo.svg') center / contain no-repeat;
-  -webkit-mask: url('/logo.svg') center / contain no-repeat;
+  mask: url('/logo-compact.svg') center / contain no-repeat;
+  -webkit-mask: url('/logo-compact.svg') center / contain no-repeat;
 }
